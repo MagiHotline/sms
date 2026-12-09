@@ -370,15 +370,15 @@ void TBossGessoMtxCalc::setAnm(int index)
 	M3UMtxCalcSIAnmBlendQuat::setAnm(mOwner->getBckAnm(index));
 }
 
-void TBossGessoMtxCalc::calc(u16 param_1)
+void TBossGessoMtxCalc::calc(u16 index)
 {
-	M3UMtxCalcSIAnmBlendQuat::calc(param_1);
-	if (param_1 != 26)
+	M3UMtxCalcSIAnmBlendQuat::calc(index);
+	if (index != 26)
 		return;
 
 	if (mOwner->mBeak != nullptr && mOwner->mBeak->isTaken()) {
 		TBGBeakHit* beak = mOwner->mBeak;
-		MtxPtr mtx26     = mOwner->getModel()->getAnmMtx(param_1);
+		MtxPtr mtx26     = mOwner->getModel()->getAnmMtx(index);
 		mtx26[0][3]      = beak->mPosition.x;
 		mtx26[1][3]      = beak->mPosition.y + 50.0f;
 		mtx26[2][3]      = beak->mPosition.z;
@@ -404,7 +404,7 @@ void TBossGessoMtxCalc::calc(u16 param_1)
 		mtx26[2][2] *= fVar4;
 	} else {
 		if (mOwner->mAttackMode == 3) {
-			MtxPtr mtx26 = mOwner->getModel()->getAnmMtx(param_1);
+			MtxPtr mtx26 = mOwner->getModel()->getAnmMtx(index);
 			mtx26[0][0] *= 0.02f;
 			mtx26[1][0] *= 0.02f;
 			mtx26[2][0] *= 0.02f;
@@ -911,7 +911,12 @@ BOOL TBossGesso::receiveMessage(THitActor* sender, u32 message)
 	return false;
 }
 
-#pragma dont_inline on
+// fabricated
+int isScenario4()
+{
+	return SMSGetMarDirector()->getCurrentScenario() == 4 ? 1 : 0;
+}
+
 void TBossGesso::doAttackSingle()
 {
 	if (getLatestNerve() != &TNerveBGPollute::theNerve()) {
@@ -930,15 +935,12 @@ void TBossGesso::doAttackSingle()
 		return;
 	}
 
-	if (SMSGetMarDirector()->getCurrentScenario() == 4 ? 1 : 0) {
-
+	if (isScenario4()) {
 		JGeometry::TVec3<f32> delta = SMS_GetMarioPos();
-
 		if (delta.y + 20.0f < mPosition.y)
 			return;
 
 		delta -= mPosition;
-
 		if (delta.squared() > 3610000.0f)
 			return;
 	}
@@ -965,7 +967,7 @@ void TBossGesso::doAttackSingle()
 		if (mTimeInCurrentAttackMode <= getSaveParams()->mSLUnisonInter.get())
 			return;
 
-		if (SMSGetMarDirector()->getCurrentScenario() != 4)
+		if (!isScenario4())
 			return;
 
 		changeAttackMode(ASTATE_ROLL);
@@ -980,6 +982,7 @@ void TBossGesso::doAttackSingle()
 	unisonLen *= unisonLen;
 	f32 forceUnisonLen = getSaveParams()->mSLForceUnisonLen.get();
 	forceUnisonLen *= forceUnisonLen;
+	f32 unusedShootLen = getSaveParams()->mSLShootRadius.get();
 	delta -= mPosition;
 
 	if (mBeak->getHolder() != nullptr
@@ -1003,7 +1006,7 @@ void TBossGesso::doAttackSingle()
 
 	if (dist < unisonLen && gpMarioOriginal->isTouchGround4cm()) {
 		if (mTimeInCurrentAttackMode > getSaveParams()->mSLUnisonInter.get()) {
-			if (SMSGetMarDirector()->getCurrentScenario() == 4)
+			if (isScenario4())
 				changeAttackMode(ASTATE_ROLL);
 			else
 				changeAttackMode(ASTATE_UNISON);
@@ -1011,30 +1014,37 @@ void TBossGesso::doAttackSingle()
 		return;
 	}
 
-	for (int i = 0; i < TENTACLE_NUM; ++i)
-		if (mTentacles[i]->mState == 1)
-			return;
+	if (mTentacles[0]->mState == 1 || mTentacles[1]->mState == 1
+	    || mTentacles[2]->mState == 1 || mTentacles[3]->mState == 1)
+		return;
 
 	if (mCork->unkC != 0 && unk195 < 3) {
 		f32 shootLen = getSaveParams()->mSLShootRadius.get();
 		shootLen *= shootLen;
 		if (mTimeInCurrentAttackMode > getSaveParams()->mSLUnisonInter.get()
 		    && dist < shootLen) {
-			if (inSightAngle(30.0f)) {
+
+			// this is inSight prob
+			JGeometry::TVec3<f32> shootDelta = SMS_GetMarioPos();
+			shootDelta -= mPosition;
+			f32 angle = MsGetRotFromZaxisY(shootDelta);
+
+			if (fabsf(angle
+			          - MsWrap(mRotation.y, angle - 180.0f, angle + 180.0f))
+			    < 15.0f) {
 				changeAttackMode(ASTATE_SHOOT);
 				return;
 			}
 		}
 	}
 
-	if (SMSGetMarDirector()->getCurrentScenario() == 4
+	if (isScenario4()
 	    && inSightAngle(getSaveParams()->mSLSightAngle.get() * 0.5f)
 	    && mTimeInCurrentAttackMode > getSaveParams()->mSLUnisonInter.get()) {
 		changeAttackMode(ASTATE_ROLL);
 		unk195 = 0;
 	}
 }
-#pragma dont_inline off
 
 void TBossGesso::doAttackDouble()
 {
@@ -1153,7 +1163,7 @@ void TBossGesso::doAttackShoot()
 		delta -= mPosition;
 
 		f32 singleAttackLen = getSaveParams()->mSLSingleAttackLen.get();
-		if (delta.squared() < singleAttackLen * singleAttackLen) {
+		if (singleAttackLen * singleAttackLen < delta.squared()) {
 			changeAttackMode(ASTATE_SINGLE);
 		}
 	}
