@@ -786,7 +786,6 @@ void TModelWaterManager::calcDrawVtx(MtxPtr viewMtx)
 				f32 size  = 1.414f * (0.5f * mParticleSizeSOA[i]);
 				f32 lenSq = viewVel.x * viewVel.x + viewVel.y * viewVel.y;
 
-
 				if (lenSq > 1.0f) {
 					f32 len    = MsSqrtf(lenSq);
 					f32 scale  = (1.0f / len) * size;
@@ -1747,7 +1746,7 @@ void TModelWaterManager::drawShineShadowVolume(MtxPtr param_1)
 		GXPosition3s16(-1000, -1000, -200);
 		GXEnd();
 
-		local_2C.a = f32(0xff - r27) / r31 + 0.5f;
+		local_2C.a = (u8)(f32(0xff - r27) / f32(r31) + 0.5f);
 		GXSetTevColor(GX_TEVREG0, local_2C);
 		GXSetZMode(GX_TRUE, GX_GREATER, GX_FALSE);
 		GXClearVtxDesc();
